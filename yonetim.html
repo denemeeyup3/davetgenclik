@@ -3,7 +3,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex">
 <title>Yönetim · Davet ve Gençlik Bilgi Yarışması</title>
-<script src="theme.js"></script><link rel="stylesheet" href="style.css"></head><body>
+<script src="theme.js"></script><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="themes.css"></head><body>
 <header><a href="./"><img src="logo.png" alt="Davet ve Gençlik Merkezi Arnavutköy"></a><nav><a href="./">Ana Sayfa</a><a href="etkinlikler.html">Etkinlikler</a><a href="yarisma.html" class=on>Bilgi Yarışması</a><a href="adres.html">Adres</a></nav></header>
 <main><h1 class="ptitle">Yönetim Paneli</h1>
 <section id="v-login" class="view card" hidden><h2>Yönetici girişi</h2>
@@ -12,7 +12,7 @@
 <p class="err" id="lerr"></p><button class="go" id="login">Giriş yap</button></section>
 
 <section id="v-panel" class="view" hidden>
-<div class="tabs"><button id="t1" class="on">Yarışma</button><button id="t2">Sorular</button><button id="t3">Ana Sayfa</button><button id="out" class="ghost" style="flex:0">Çıkış</button></div>
+<div class="tabs"><button id="t1" class="on">Yarışma</button><button id="t2">Sorular</button><button id="t3">Site Ayarları</button><button id="out" class="ghost" style="flex:0">Çıkış</button></div>
 
 <div id="p1" class="tab">
  <div id="g-closed" class="g card"><h2>Site kapalı</h2><p>Yarışmacılar şu an giriş yapamaz.</p><button class="go" id="open">Siteyi aç ve oda kur</button><p class="err" id="gerr"></p></div>
@@ -29,23 +29,13 @@
  <button id="addq" class="ghost">+ Soru ekle</button><button id="sample" class="ghost">Örnek soruları yükle</button>
  <button id="save" class="go">Kaydet</button><p id="smsg" class="err"></p>
 </div>
-<div id="p3" class="tab" hidden>
- <div class="card flat"><b>Karşılama ve duyuru</b>
- <textarea id="sw" rows="3" placeholder="Karşılama metni"></textarea>
- <input id="sn" maxlength="200" placeholder="Duyuru (boş bırakırsan görünmez)"></div>
- <div class="card flat"><b>Adres ve iletişim</b>
- <input id="sa" placeholder="Açık adres (haritada bu aranır)">
- <input id="sp" placeholder="Telefon"><input id="sh" placeholder="Çalışma saatleri, örn: Hafta içi 10:00-21:00">
- <input id="si" placeholder="Instagram adresi (https://...)"></div>
- <div class="card flat"><b>Etkinlikler</b><div id="evs"></div><button id="adde" class="ghost">+ Etkinlik ekle</button></div>
- <button class="go" id="ssave">Hepsini kaydet</button><p id="ssmsg" class="err"></p>
-</div>
+<div id="p3" class="tab" hidden></div>
 </section>
 </main>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
-<script src="config.js"></script><script src="common.js"></script>
+<script src="config.js"></script><script src="common.js"></script><script src="site-admin.js"></script>
 <script>
 let Q=[],pin='',st={phase:'closed'},players={},scores={},answers={},tick,busy=false,inited=false;
 const sec=id=>show(id,'g');
@@ -58,7 +48,7 @@ function tab(n){[1,2,3].forEach(i=>{$('#p'+i).hidden=i!==n;$('#t'+i).className=i
 function init(){
   show('v-panel'); if(inited)return; inited=true;
   db.ref('quiz').once('value').then(s=>{Q=s.val()||[];edit()});
-  db.ref('site').once('value').then(s=>{const v=s.val()||{};$('#sw').value=v.welcome||'';$('#sn').value=v.notice||'';$('#sa').value=v.address||'';$('#sp').value=v.phone||'';$('#sh').value=v.hours||'';$('#si').value=v.instagram||'';E=Object.values(v.events||{});evr()});
+  siteAdmin();
   G.child('state').on('value',s=>{st=s.val()||{phase:'closed'};render()});
   G.child('players').on('value',s=>{players=s.val()||{};render()});
   G.child('scores').on('value',s=>{scores=s.val()||{};render()});
@@ -114,21 +104,6 @@ async function reveal(){
   }finally{busy=false}
 }
 
-let E=[];
-function evr(){$('#evs').innerHTML=E.map((e,i)=>`<div class="card flat"><button class="bad" data-edel="${i}" style="float:right;padding:6px 12px">Sil</button>
- <input data-e="${i}" data-g="t" value="${esc(e.t)}" placeholder="Etkinlik adı">
- <input type="date" data-e="${i}" data-g="d" value="${esc(e.d)}"><input type="time" data-e="${i}" data-g="h" value="${esc(e.h)}">
- <input data-e="${i}" data-g="p" value="${esc(e.p)}" placeholder="Yer">
- <textarea rows="2" data-e="${i}" data-g="x" placeholder="Kısa açıklama">${esc(e.x)}</textarea></div>`).join('')||'<p>Henüz etkinlik yok.</p>'}
-$('#evs').oninput=e=>{const d=e.target.dataset;if(d.e!==undefined)E[+d.e][d.g]=e.target.value};
-$('#evs').onclick=e=>{const i=e.target.dataset.edel;if(i!==undefined&&confirm('Etkinlik silinsin mi?')){E.splice(+i,1);evr()}};
-$('#adde').onclick=()=>{E.push({t:'',d:'',h:'',p:'',x:''});evr()};
-$('#ssave').onclick=()=>{
-  const ev=E.filter(e=>e.t.trim()&&e.d);
-  if(ev.length<E.filter(e=>e.t.trim()||e.d).length)return $('#ssmsg').textContent='Her etkinlikte ad ve tarih olmalı.';
-  db.ref('site').set({welcome:$('#sw').value.trim(),notice:$('#sn').value.trim(),address:$('#sa').value.trim(),phone:$('#sp').value.trim(),hours:$('#sh').value.trim(),instagram:$('#si').value.trim(),events:ev})
-  .then(()=>{$('#ssmsg').className='err ok';$('#ssmsg').textContent='Kaydedildi.'}).catch(()=>{$('#ssmsg').className='err';$('#ssmsg').textContent='Kaydedilemedi.'});
-};
 /* ---- Soru editörü ---- */
 function edit(){
   $('#qs').innerHTML=Q.map((q,i)=>`<div class="card flat"><b>Soru ${i+1}</b> <button class="bad" data-del="${i}" style="float:right;padding:6px 12px">Sil</button>
