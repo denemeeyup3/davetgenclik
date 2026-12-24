@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="tr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Etkinlikler · Davet ve Gençlik Arnavutköy</title>
+<link rel="stylesheet" href="style.css"></head><body>
+<header><a href="./"><img src="logo.png" alt="Davet ve Gençlik Merkezi Arnavutköy"></a><nav><a href="./">Ana Sayfa</a><a href="etkinlikler.html" class=on>Etkinlikler</a><a href="yarisma.html">Bilgi Yarışması</a><a href="adres.html">Adres</a></nav></header>
+<main><h1 class="ptitle">Etkinlikler</h1>
+<div id="up"></div><div id="pastw" hidden><h2 class="sec-t">Geçmiş etkinlikler</h2><div id="past"></div></div>
+</main>
+<footer>© Davet ve Gençlik Merkezi · Arnavutköy</footer>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script src="config.js"></script><script src="common.js"></script>
+<script>
+
+const AY=['OCA','ŞUB','MAR','NİS','MAY','HAZ','TEM','AĞU','EYL','EKİ','KAS','ARA'];
+const card=(e,old)=>`<div class="ev${old?' old':''}"><div class="dt"><b>${esc(e.d.slice(8,10))}</b><span>${AY[+e.d.slice(5,7)-1]||''}</span></div><div><h3>${esc(e.t)}</h3><p>${[e.h&&'🕒 '+esc(e.h),e.p&&'📍 '+esc(e.p)].filter(Boolean).join(' · ')}</p>${e.x?'<p>'+esc(e.x)+'</p>':''}</div></div>`;
+db.ref('site/events').once('value').then(s=>{
+  const t=new Date().toISOString().slice(0,10),all=Object.values(s.val()||{}).filter(e=>e&&e.t&&e.d);
+  const up=all.filter(e=>e.d>=t).sort((a,b)=>a.d.localeCompare(b.d)),old=all.filter(e=>e.d<t).sort((a,b)=>b.d.localeCompare(a.d));
+  $('#up').innerHTML=up.map(e=>card(e)).join('')||'<div class="card flat">Yakında yeni etkinlikler duyurulacak.</div>';
+  if(old.length){$('#pastw').hidden=false;$('#past').innerHTML=old.map(e=>card(e,1)).join('')}
+}).catch(()=>{$('#up').innerHTML='<div class="card flat">Etkinlikler yüklenemedi.</div>'});
+</script></body></html>

@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="tr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Yönetim · Davet ve Gençlik Bilgi Yarışması</title>
+<link rel="stylesheet" href="style.css"></head><body>
+<header><a href="./"><img src="logo.png" alt="Davet ve Gençlik Merkezi Arnavutköy"></a><nav><a href="./">Ana Sayfa</a><a href="etkinlikler.html">Etkinlikler</a><a href="yarisma.html" class=on>Bilgi Yarışması</a><a href="adres.html">Adres</a></nav></header>
+<main><h1 class="ptitle">Yönetim Paneli</h1>
+<section id="v-login" class="view card" hidden><h2>Yönetici girişi</h2>
+<input id="em" type="email" placeholder="E-posta" autocomplete="username">
+<input id="pw" type="password" placeholder="Şifre" autocomplete="current-password">
+<p class="err" id="lerr"></p><button class="go" id="login">Giriş yap</button></section>
+
+<section id="v-panel" class="view" hidden>
+<div class="tabs"><button id="t1" class="on">Yarışma</button><button id="t2">Sorular</button><button id="t3">Ana Sayfa</button><button id="out" class="ghost" style="flex:0">Çıkış</button></div>
+
+<div id="p1" class="tab">
+ <div id="g-closed" class="g card"><h2>Site kapalı</h2><p>Yarışmacılar şu an giriş yapamaz.</p><button class="go" id="open">Siteyi aç ve oda kur</button><p class="err" id="gerr"></p></div>
+ <div id="g-lobby" class="g card"><p>Yarışmacılar bu PIN ile katılıyor</p><div class="pin" id="pin"></div><p>Adres: <b id="url"></b></p>
+  <p><b id="pc">0</b> kişi katıldı</p><div class="chips" id="plist"></div><button class="go" id="start">Yarışmayı başlat</button></div>
+ <div id="g-q" class="g card flat"><div class="bar"><b id="hb"></b></div><h2 id="hq"></h2><p>Kalan: <b id="hl"></b> sn · Cevaplayan: <b id="ha"></b>/<b id="hp"></b></p><div class="opts" id="ho"></div><button id="fin">Soruyu bitir</button></div>
+ <div id="g-rev" class="g card flat"><h2>Doğru cevap: <span id="hc"></span></h2><div id="lb"></div><button class="go" id="next">Sonraki soru</button></div>
+ <div id="g-end" class="g card"><h2>Yarışma bitti</h2><div id="fb"></div></div>
+ <div id="closebar" style="text-align:center"><button class="bad" id="close">Siteyi kapat</button></div>
+</div>
+
+<div id="p2" class="tab" hidden>
+ <div id="qs"></div>
+ <button id="addq" class="ghost">+ Soru ekle</button><button id="sample" class="ghost">Örnek soruları yükle</button>
+ <button id="save" class="go">Kaydet</button><p id="smsg" class="err"></p>
+</div>
+<div id="p3" class="tab" hidden>
+ <div class="card flat"><b>Karşılama ve duyuru</b>
+ <textarea id="sw" rows="3" placeholder="Karşılama metni"></textarea>
+ <input id="sn" maxlength="200" placeholder="Duyuru (boş bırakırsan görünmez)"></div>
+ <div class="card flat"><b>Adres ve iletişim</b>
+ <input id="sa" placeholder="Açık adres (haritada bu aranır)">
+ <input id="sp" placeholder="Telefon"><input id="sh" placeholder="Çalışma saatleri, örn: Hafta içi 10:00-21:00">
+ <input id="si" placeholder="Instagram adresi (https://...)"></div>
+ <div class="card flat"><b>Etkinlikler</b><div id="evs"></div><button id="adde" class="ghost">+ Etkinlik ekle</button></div>
+ <button class="go" id="ssave">Hepsini kaydet</button><p id="ssmsg" class="err"></p>
+</div>
+</section>
+</main>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script src="config.js"></script><script src="common.js"></script>
+<script>
+let Q=[],st={phase:'closed'},players={},scores={},answers={},tick,busy=false,inited=false;
+const sec=id=>show(id,'g');
+auth.onAuthStateChanged(u=>{ if(u&&!u.isAnonymous)init(); else show('v-login') });
+$('#login').onclick=()=>auth.signInWithEmailAndPassword($('#em').value.trim(),$('#pw').value).catch(()=>$('#lerr').textContent='E-posta veya şifre hatalı.');
+$('#out').onclick=()=>auth.signOut().then(()=>location.reload());
+$('#t1').onclick=()=>tab(1);$('#t2').onclick=()=>tab(2);$('#t3').onclick=()=>tab(3);
+function tab(n){[1,2,3].forEach(i=>{$('#p'+i).hidden=i!==n;$('#t'+i).className=i===n?'on':''})}
+
+function init(){
+  show('v-panel'); if(inited)return; inited=true;
+  db.ref('quiz').once('value').then(s=>{Q=s.val()||[];edit()});
+  db.ref('site').once('value').then(s=>{const v=s.val()||{};$('#sw').value=v.welcome||'';$('#sn').value=v.notice||'';$('#sa').value=v.address||'';$('#sp').value=v.phone||'';$('#sh').value=v.hours||'';$('#si').value=v.instagram||'';E=Object.values(v.events||{});evr()});
+  G.child('state').on('value',s=>{st=s.val()||{phase:'closed'};render()});
+  G.child('players').on('value',s=>{players=s.val()||{};render()});
+  G.child('scores').on('value',s=>{scores=s.val()||{};render()});
+  G.child('answers').on('value',s=>{answers=s.val()||{}});
+}
+const name=u=>(players[u]&&players[u].name)||'?';
+function board(n){return Object.entries(scores).sort((a,b)=>b[1]-a[1]).slice(0,n).map((e,i)=>`<div class="row${i?'':' first'}"><span>${i+1}. ${esc(name(e[0]))}</span><b>${e[1]}</b></div>`).join('')||'<p>Kimse puan almadı.</p>'}
+function render(){
+  clearInterval(tick);
+  $('#closebar').hidden=st.phase==='closed';
+  const p=st.phase;
+  if(p==='closed')return sec('g-closed');
+  if(p==='lobby'){
+    sec('g-lobby');$('#pin').textContent=st.pin;$('#url').textContent=location.origin+location.pathname.replace(/yonetim\.html$/,'');
+    const n=Object.keys(players);$('#pc').textContent=n.length;$('#plist').innerHTML=n.map(u=>`<span>${esc(name(u))}</span>`).join('');return;
+  }
+  if(p==='question'){
+    sec('g-q');$('#hq').textContent=st.q.t;$('#hp').textContent=Object.keys(players).length;
+    $('#ho').innerHTML=st.q.o.map((o,i)=>`<div class="opt o${i}"><i>${SHAPES[i]}</i>${esc(o)}</div>`).join('');
+    const T=st.time*1000;
+    const tk=()=>{const l=Math.max(0,st.qStart+T-now()),a=Object.keys(answers[st.qi]||{}).length;
+      $('#hb').style.width=(l/T*100)+'%';$('#hl').textContent=Math.ceil(l/1000);$('#ha').textContent=a;
+      if(l<=0||(a>0&&a>=Object.keys(players).length))reveal()};
+    tk();tick=setInterval(tk,300);return;
+  }
+  if(p==='reveal'){sec('g-rev');$('#hc').textContent=SHAPES[st.correct]+' '+st.q.o[st.correct];$('#lb').innerHTML=board(5);
+    $('#next').textContent=st.qi+1>=Q.length?'Sonuçları göster':'Sonraki soru';return}
+  if(p==='end'){sec('g-end');$('#fb').innerHTML=board(10)}
+}
+$('#open').onclick=()=>{
+  if(!Q.length)return $('#gerr').textContent='Önce "Sorular" sekmesinden soru ekle.';
+  G.set({state:{phase:'lobby',pin:String(Math.floor(100000+Math.random()*900000)),qi:-1}});
+};
+$('#close').onclick=()=>{if(confirm('Site kapatılsın mı? Oda ve puanlar silinir.'))G.set({state:{phase:'closed'}})};
+function ask(i){
+  if(i>=Q.length)return G.child('state').update({phase:'end'});
+  const q=Q[i];
+  G.child('state').set({phase:'question',pin:st.pin,qi:i,qStart:TS,time:q.s||20,q:{t:q.t,o:q.o}});
+}
+$('#start').onclick=()=>ask(0);
+$('#next').onclick=()=>ask(st.qi+1);
+$('#fin').onclick=()=>reveal();
+async function reveal(){
+  if(busy||st.phase!=='question')return; busy=true;
+  try{
+    const q=Q[st.qi],a=(await G.child('answers/'+st.qi).once('value')).val()||{},sc={},ls={},T=st.time*1000;
+    Object.keys(players).forEach(u=>{let pts=0;const x=a[u];
+      if(x&&x.a===q.c){const e=x.t-st.qStart;if(e<=T+2000)pts=Math.round(1000*(1-Math.min(1,Math.max(0,e/T))/2))}
+      ls[u]=pts;sc[u]=(scores[u]||0)+pts});
+    await G.update({scores:sc,last:ls,'state/phase':'reveal','state/correct':q.c});
+  }finally{busy=false}
+}
+
+let E=[];
+function evr(){$('#evs').innerHTML=E.map((e,i)=>`<div class="card flat"><button class="bad" data-edel="${i}" style="float:right;padding:6px 12px">Sil</button>
+ <input data-e="${i}" data-g="t" value="${esc(e.t)}" placeholder="Etkinlik adı">
+ <input type="date" data-e="${i}" data-g="d" value="${esc(e.d)}"><input type="time" data-e="${i}" data-g="h" value="${esc(e.h)}">
+ <input data-e="${i}" data-g="p" value="${esc(e.p)}" placeholder="Yer">
+ <textarea rows="2" data-e="${i}" data-g="x" placeholder="Kısa açıklama">${esc(e.x)}</textarea></div>`).join('')||'<p>Henüz etkinlik yok.</p>'}
+$('#evs').oninput=e=>{const d=e.target.dataset;if(d.e!==undefined)E[+d.e][d.g]=e.target.value};
+$('#evs').onclick=e=>{const i=e.target.dataset.edel;if(i!==undefined&&confirm('Etkinlik silinsin mi?')){E.splice(+i,1);evr()}};
+$('#adde').onclick=()=>{E.push({t:'',d:'',h:'',p:'',x:''});evr()};
+$('#ssave').onclick=()=>{
+  const ev=E.filter(e=>e.t.trim()&&e.d);
+  if(ev.length<E.filter(e=>e.t.trim()||e.d).length)return $('#ssmsg').textContent='Her etkinlikte ad ve tarih olmalı.';
+  db.ref('site').set({welcome:$('#sw').value.trim(),notice:$('#sn').value.trim(),address:$('#sa').value.trim(),phone:$('#sp').value.trim(),hours:$('#sh').value.trim(),instagram:$('#si').value.trim(),events:ev})
+  .then(()=>{$('#ssmsg').className='err ok';$('#ssmsg').textContent='Kaydedildi.'}).catch(()=>{$('#ssmsg').className='err';$('#ssmsg').textContent='Kaydedilemedi.'});
+};
+/* ---- Soru editörü ---- */
+function edit(){
+  $('#qs').innerHTML=Q.map((q,i)=>`<div class="card flat"><b>Soru ${i+1}</b> <button class="bad" data-del="${i}" style="float:right;padding:6px 12px">Sil</button>
+  <input data-i="${i}" data-f="t" value="${esc(q.t)}" placeholder="Soru metni">
+  <div class="q4">${q.o.map((o,k)=>`<input type="radio" name="c${i}" data-i="${i}" data-f="c" data-v="${k}" ${q.c===k?'checked':''} title="Doğru cevap"><input data-i="${i}" data-f="o${k}" value="${esc(o)}" placeholder="${SHAPES[k]} Seçenek ${k+1}">`).join('')}</div>
+  <label>Süre (sn) <select data-i="${i}" data-f="s">${[10,15,20,30,45,60].map(s=>`<option ${q.s===s?'selected':''}>${s}</option>`).join('')}</select></label></div>`).join('')||'<p>Henüz soru yok.</p>';
+}
+$('#qs').oninput=e=>{const d=e.target.dataset;if(d.i===undefined)return;const q=Q[+d.i];
+  if(d.f==='t')q.t=e.target.value;else if(d.f==='s')q.s=+e.target.value;else if(d.f==='c')q.c=+d.v;else q.o[+d.f.slice(1)]=e.target.value};
+$('#qs').onclick=e=>{const i=e.target.dataset.del;if(i!==undefined&&confirm('Soru silinsin mi?')){Q.splice(+i,1);edit()}};
+$('#addq').onclick=()=>{Q.push({t:'',o:['','','',''],c:0,s:20});edit()};
+$('#sample').onclick=()=>{if(Q.length&&!confirm('Mevcut sorular silinip örnekler yüklensin mi?'))return;
+  Q=[{t:'Kur\'an-ı Kerim kaç sureden oluşur?',o:['99','114','124','110'],c:1,s:20},
+     {t:'İstanbul hangi yıl fethedildi?',o:['1071','1389','1453','1517'],c:2,s:20},
+     {t:'Peygamber Efendimiz hangi şehirde doğdu?',o:['Medine','Taif','Kudüs','Mekke'],c:3,s:15}];edit()};
+$('#save').onclick=()=>{
+  const bad=Q.findIndex(q=>!q.t.trim()||q.o.some(o=>!o.trim()));
+  if(bad>=0)return $('#smsg').textContent='Soru '+(bad+1)+' eksik: soru ve 4 seçenek de dolu olmalı.';
+  db.ref('quiz').set(Q).then(()=>{$('#smsg').className='err ok';$('#smsg').textContent='Kaydedildi.'}).catch(()=>{$('#smsg').className='err';$('#smsg').textContent='Kaydedilemedi, giriş yaptığından emin ol.'});
+};
+</script></body></html>

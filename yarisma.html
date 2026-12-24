@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="tr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Davet ve Gençlik Bilgi Yarışması</title>
+<link rel="stylesheet" href="style.css"></head><body>
+<header><a href="./"><img src="logo.png" alt="Davet ve Gençlik Merkezi Arnavutköy"></a><nav><a href="./">Ana Sayfa</a><a href="etkinlikler.html">Etkinlikler</a><a href="yarisma.html" class=on>Bilgi Yarışması</a><a href="adres.html">Adres</a></nav></header>
+<main><h1 class="ptitle">Davet ve Gençlik Bilgi Yarışması</h1>
+<section id="v-load" class="view card"><h2>Yükleniyor…</h2></section>
+<section id="v-closed" class="view card" hidden><h2>Yarışma şu an kapalı</h2><p>Yarışma başlayınca bu sayfayı yenile ve PIN kodunu gir.</p></section>
+<section id="v-join" class="view card" hidden><h2>Yarışmaya katıl</h2>
+<input id="pin" inputmode="numeric" maxlength="6" placeholder="PIN kodu" autocomplete="off">
+<input id="name" maxlength="20" placeholder="Adın">
+<p class="err" id="err"></p><button class="go" id="go">Katıl</button></section>
+<section id="v-wait" class="view card" hidden><h2 id="hello"></h2><p>Yarışma birazdan başlıyor. Ekranı kapatma.</p></section>
+<section id="v-q" class="view" hidden>
+<div class="card flat"><div class="bar"><b id="bar"></b></div><h2 id="qt"></h2><p>Kalan süre: <b id="left"></b> sn</p></div>
+<div class="opts" id="opts"></div></section>
+<section id="v-sent" class="view card" hidden><h2>Cevabın alındı</h2><p>Diğer yarışmacılar bekleniyor…</p></section>
+<section id="v-rev" class="view card" hidden><div class="big" id="rv"></div><p id="rc"></p><p>Toplam puanın: <b id="rt"></b> · Sıran: <b id="rr"></b></p></section>
+<section id="v-end" class="view card" hidden><h2>Yarışma bitti</h2><p>Final sıran</p><div class="big" id="er"></div><p>Toplam puan: <b id="et"></b></p></section>
+</main>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script src="config.js"></script><script src="common.js"></script>
+<script>
+let uid=null,st={phase:'closed'},me=null,scores={},last=0,done={},tick,ready=false,L=false;
+auth.onAuthStateChanged(u=>{
+  if(u&&u.isAnonymous){uid=u.uid;listen()}
+  else if(u){auth.signOut()} else auth.signInAnonymously().catch(()=>{$('#v-load h2').textContent='Bağlantı kurulamadı'});
+});
+function listen(){ if(L)return;L=true;
+  G.child('state').on('value',s=>{st=s.val()||{phase:'closed'};ready=true;render()});
+  G.child('players/'+uid).on('value',s=>{me=s.val();render()});
+  G.child('scores').on('value',s=>{scores=s.val()||{};render()});
+  G.child('last/'+uid).on('value',s=>{last=s.val()||0;render()});
+}
+$('#go').onclick=()=>{
+  const pin=$('#pin').value.trim(),name=$('#name').value.trim();
+  if(st.phase==='closed')return $('#err').textContent='Yarışma kapalı.';
+  if(pin!==String(st.pin))return $('#err').textContent='PIN kodu hatalı.';
+  if(!name)return $('#err').textContent='Adını yaz.';
+  G.child('players/'+uid).set({name}).catch(()=>$('#err').textContent='Katılınamadı, tekrar dene.');
+};
+function rank(){const a=Object.entries(scores).sort((x,y)=>y[1]-x[1]);const i=a.findIndex(e=>e[0]===uid);return i<0?a.length+1:i+1}
+function render(){
+  clearInterval(tick); if(!ready)return;
+  const p=st.phase;
+  if(p==='closed')return show('v-closed');
+  if(!me)return show('v-join');
+  if(p==='lobby'){$('#hello').textContent='Hoş geldin, '+me.name+'!';return show('v-wait')}
+  if(p==='question'){
+    if(done[st.qi])return show('v-sent');
+    $('#qt').textContent=st.q.t;
+    $('#opts').innerHTML=st.q.o.map((o,i)=>`<button class="opt o${i}" data-i="${i}"><i>${SHAPES[i]}</i>${esc(o)}</button>`).join('');
+    show('v-q');
+    const T=st.time*1000,tk=()=>{const l=Math.max(0,st.qStart+T-now());$('#bar').style.width=(l/T*100)+'%';$('#left').textContent=Math.ceil(l/1000)};
+    tk();tick=setInterval(tk,250);return;
+  }
+  if(p==='reveal'){
+    const ok=last>0;
+    $('#rv').textContent=ok?'Doğru! +'+last:'Yanlış ya da süre doldu';
+    $('#rv').className='big '+(ok?'ok':'no');
+    $('#rc').textContent='Doğru cevap: '+st.q.o[st.correct];
+    $('#rt').textContent=scores[uid]||0;$('#rr').textContent=rank();
+    return show('v-rev');
+  }
+  if(p==='end'){$('#er').textContent=rank()+'. sıra';$('#et').textContent=scores[uid]||0;return show('v-end')}
+}
+$('#opts').onclick=e=>{
+  const b=e.target.closest('button');if(!b||done[st.qi])return;
+  done[st.qi]=true;
+  G.child('answers/'+st.qi+'/'+uid).set({a:+b.dataset.i,t:TS});
+  render();
+};
+</script></body></html>

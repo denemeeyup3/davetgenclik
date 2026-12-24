@@ -1,0 +1,28 @@
+{
+  "rules": {
+    "quiz": {
+      ".read": "auth != null && auth.token.email == 'denemeeyup3@gmail.com'",
+      ".write": "auth != null && auth.token.email == 'denemeeyup3@gmail.com'"
+    },
+    "game": {
+      ".read": true,
+      ".write": "auth != null && auth.token.email == 'denemeeyup3@gmail.com'",
+      "players": {
+        "$uid": {
+          ".write": "auth != null && auth.uid == $uid"
+        }
+      },
+      "answers": {
+        "$q": {
+          "$uid": {
+            ".write": "auth != null && auth.uid == $uid && !data.exists()"
+          }
+        }
+      }
+    },
+    "site": {
+      ".read": true,
+      ".write": "auth != null && auth.token.email == 'denemeeyup3@gmail.com'"
+    }
+  }
+}
