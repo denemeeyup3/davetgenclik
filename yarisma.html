@@ -2,7 +2,7 @@
 <html lang="tr"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Davet ve Gençlik Bilgi Yarışması</title>
-<link rel="stylesheet" href="style.css"></head><body>
+<script src="theme.js"></script><link rel="stylesheet" href="style.css"></head><body>
 <header><a href="./"><img src="logo.png" alt="Davet ve Gençlik Merkezi Arnavutköy"></a><nav><a href="./">Ana Sayfa</a><a href="etkinlikler.html">Etkinlikler</a><a href="yarisma.html" class=on>Bilgi Yarışması</a><a href="adres.html">Adres</a></nav></header>
 <main><h1 class="ptitle">Davet ve Gençlik Bilgi Yarışması</h1>
 <section id="v-load" class="view card"><h2>Yükleniyor…</h2></section>
@@ -38,14 +38,18 @@ function listen(){ if(L)return;L=true;
 $('#go').onclick=()=>{
   const pin=$('#pin').value.trim(),name=$('#name').value.trim();
   if(st.phase==='closed')return $('#err').textContent='Yarışma kapalı.';
-  if(pin!==String(st.pin))return $('#err').textContent='PIN kodu hatalı.';
+  if(!/^\d{6}$/.test(pin))return $('#err').textContent='PIN 6 haneli olmalı.';
   if(!name)return $('#err').textContent='Adını yaz.';
-  G.child('players/'+uid).set({name}).catch(()=>$('#err').textContent='Katılınamadı, tekrar dene.');
+  $('#err').textContent='';
+  db.ref('joins/'+uid).set(pin).then(
+    ()=>G.child('players/'+uid).set({name}).catch(()=>$('#err').textContent='Katılınamadı, tekrar dene.'),
+    ()=>$('#err').textContent='PIN kodu hatalı.');
 };
 function rank(){const a=Object.entries(scores).sort((x,y)=>y[1]-x[1]);const i=a.findIndex(e=>e[0]===uid);return i<0?a.length+1:i+1}
 function render(){
   clearInterval(tick); if(!ready)return;
   const p=st.phase;
+  if(p==='closed'||p==='lobby')done={};
   if(p==='closed')return show('v-closed');
   if(!me)return show('v-join');
   if(p==='lobby'){$('#hello').textContent='Hoş geldin, '+me.name+'!';return show('v-wait')}
@@ -70,7 +74,7 @@ function render(){
 $('#opts').onclick=e=>{
   const b=e.target.closest('button');if(!b||done[st.qi])return;
   done[st.qi]=true;
-  G.child('answers/'+st.qi+'/'+uid).set({a:+b.dataset.i,t:TS});
+  db.ref('answers/'+st.qk+'/'+uid).set({a:+b.dataset.i,t:TS}).catch(()=>{});
   render();
 };
 </script></body></html>

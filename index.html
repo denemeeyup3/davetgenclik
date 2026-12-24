@@ -2,7 +2,7 @@
 <html lang="tr"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Davet ve Gençlik Merkezi Arnavutköy</title>
-<link rel="stylesheet" href="style.css"></head><body>
+<script src="theme.js"></script><link rel="stylesheet" href="style.css"></head><body>
 <header><a href="./"><img src="logo.png" alt="Davet ve Gençlik Merkezi Arnavutköy"></a><nav><a href="./" class=on>Ana Sayfa</a><a href="etkinlikler.html">Etkinlikler</a><a href="yarisma.html">Bilgi Yarışması</a><a href="adres.html">Adres</a></nav></header>
 <main>
 <section class="hero"><h1>Davet ve Gençlik Merkezi</h1><div class="sl">Arnavutköy · İslâm'la diriliş, gençlikle yükseliş</div>
@@ -23,7 +23,7 @@
 <script>
 db.ref('site').once('value').then(s=>{const v=s.val()||{};
   if(v.welcome)$('#wel').textContent=v.welcome;
-  const ev=Object.values(v.events||{}).filter(e=>e.t&&e.d>=new Date().toISOString().slice(0,10)).sort((a,b)=>a.d.localeCompare(b.d))[0];
+  const ev=Object.values(v.events||{}).filter(e=>e.t&&e.d>=new Date().toLocaleDateString('sv-SE')).sort((a,b)=>a.d.localeCompare(b.d))[0];
   if(ev)$('#nextev').textContent='Sıradaki: '+ev.t+' · '+ev.d.split('-').reverse().join('.');
   if(v.notice){$('#notice').textContent='📢 '+v.notice;$('#notice').hidden=false}}).catch(()=>{});
 G.child('state').on('value',s=>{const p=(s.val()||{}).phase,b=$('#badge');

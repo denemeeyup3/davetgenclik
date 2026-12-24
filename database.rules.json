@@ -4,25 +4,55 @@
       ".read": "auth != null && auth.token.email == 'denemeeyup3@gmail.com'",
       ".write": "auth != null && auth.token.email == 'denemeeyup3@gmail.com'"
     },
+    "site": {
+      ".read": true,
+      ".write": "auth != null && auth.token.email == 'denemeeyup3@gmail.com'"
+    },
+    "secret": {
+      ".read": "auth != null && auth.token.email == 'denemeeyup3@gmail.com'",
+      ".write": "auth != null && auth.token.email == 'denemeeyup3@gmail.com'"
+    },
+    "joins": {
+      ".write": "auth != null && auth.token.email == 'denemeeyup3@gmail.com'",
+      "$uid": {
+        ".write": "auth != null && auth.uid == $uid",
+        ".validate": "newData.val() === root.child('secret/pin').val()"
+      }
+    },
     "game": {
       ".read": true,
       ".write": "auth != null && auth.token.email == 'denemeeyup3@gmail.com'",
       "players": {
         "$uid": {
-          ".write": "auth != null && auth.uid == $uid"
-        }
-      },
-      "answers": {
-        "$q": {
-          "$uid": {
-            ".write": "auth != null && auth.uid == $uid && !data.exists()"
+          ".write": "auth != null && auth.uid == $uid && root.child('secret/pin').exists() && root.child('joins/' + $uid).val() === root.child('secret/pin').val()",
+          ".validate": "newData.hasChildren(['name'])",
+          "name": {
+            ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 20"
+          },
+          "$other": {
+            ".validate": false
           }
         }
       }
     },
-    "site": {
-      ".read": true,
-      ".write": "auth != null && auth.token.email == 'denemeeyup3@gmail.com'"
+    "answers": {
+      ".read": "auth != null && auth.token.email == 'denemeeyup3@gmail.com'",
+      ".write": "auth != null && auth.token.email == 'denemeeyup3@gmail.com'",
+      "$q": {
+        "$uid": {
+          ".write": "auth != null && auth.uid == $uid && !data.exists() && root.child('game/players/' + $uid).exists() && root.child('game/state/phase').val() == 'question' && root.child('game/state/qk').val() == $q",
+          ".validate": "newData.hasChildren(['a','t'])",
+          "a": {
+            ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 3"
+          },
+          "t": {
+            ".validate": "newData.val() === now"
+          },
+          "$other": {
+            ".validate": false
+          }
+        }
+      }
     }
   }
 }
